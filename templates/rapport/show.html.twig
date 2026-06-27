@@ -1,0 +1,138 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-file-text-fill"></i> Rapport #{{ rapport.id }}</h1>
+        <div class="breadcrumb-sub"><a href="{{ path('app_rapports') }}">Rapports</a> › Détail</div>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-sodefor btn-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
+            <i class="bi bi-upload me-1"></i> Ajouter documents
+        </button>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Informations générales</div>
+            <div class="card-body">
+                <dl class="row mb-0" style="font-size:.875rem;">
+                    <dt class="col-5">Mission</dt>
+                    <dd class="col-7">{{ rapport.mission.nom }}</dd>
+                    <dt class="col-5">Rotation</dt>
+                    <dd class="col-7">{{ rapport.rotation ? rapport.rotation.label : '—' }}</dd>
+                    <dt class="col-5">Date</dt>
+                    <dd class="col-7">{{ rapport.dateRapport ? rapport.dateRapport|date('d/m/Y') : '—' }}</dd>
+                    <dt class="col-5">Rédacteur</dt>
+                    <dd class="col-7">{{ rapport.redacteur }}</dd>
+                    <dt class="col-5">Type de constat</dt>
+                    <dd class="col-7"><span class="badge bg-{{ rapport.typeConstatColor }}">{{ rapport.typeConstatLabel }}</span></dd>
+                    <dt class="col-5">Créé le</dt>
+                    <dd class="col-7">{{ rapport.createdAt|date('d/m/Y H:i') }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">Description & mesures</div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Description :</strong></p>
+                <p>{{ rapport.description }}</p>
+                {% if rapport.mesuresPrises %}
+                <hr>
+                <p class="mb-2"><strong>Mesures prises :</strong></p>
+                <p class="mb-0">{{ rapport.mesuresPrises }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if rapport.pointsGps|length > 0 %}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">Points GPS ({{ rapport.pointsGps|length }})</div>
+            <div class="card-body">
+                <div id="miniMap" style="height:300px;border-radius:.5rem;"></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if rapport.documents|length > 0 %}
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">Documents ({{ rapport.documents|length }})</div>
+            <div class="card-body">
+                <div class="row g-2">
+                {% for doc in rapport.documents %}
+                <div class="col-md-4">
+                    <div class="border rounded p-2 d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-fill text-muted fs-5"></i>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <div class="text-truncate small fw-semibold">{{ doc.originalName }}</div>
+                            <div class="text-muted" style="font-size:.72rem;">{{ (doc.size / 1024)|round(1) }} Ko</div>
+                        </div>
+                        <a href="{{ path('app_rapport_document', {id: rapport.id, docId: doc.id}) }}" class="btn btn-sm btn-outline-success btn-table">
+                            <i class="bi bi-download"></i>
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Upload modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="{{ path('app_rapport_upload', {id: rapport.id}) }}" enctype="multipart/form-data">
+                <div class="modal-header">
+                    <h5 class="modal-title">Ajouter des documents</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label">Fichiers (PDF, images)</label>
+                    <input type="file" name="documents[]" class="form-control" multiple accept=".pdf,.jpg,.jpeg,.png,.gif">
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-sodefor">Téléverser</button>
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if rapport.pointsGps|length > 0 %}
+<script>
+const pts = [
+{% for pt in rapport.pointsGps %}
+    { lat: {{ pt.latitude }}, lng: {{ pt.longitude }}, desc: "{{ pt.description|default('')|e('js') }}" },
+{% endfor %}
+];
+
+const map = L.map('miniMap');
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 19
+}).addTo(map);
+
+const bounds = [];
+pts.forEach(p => {
+    L.marker([p.lat, p.lng]).addTo(map).bindPopup(p.desc || 'Point GPS');
+    bounds.push([p.lat, p.lng]);
+});
+if (bounds.length) map.fitBounds(bounds, { padding: [30, 30] });
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-file-text-fill"></i> Rapports de mission</h1>
+        <div class="breadcrumb-sub">Liste des rapports / constats terrain</div>
+    </div>
+    <a href="{{ path('app_rapport_new') }}" class="btn btn-sodefor">
+        <i class="bi bi-plus-circle me-1"></i> Nouveau rapport
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="filter-bar mb-3">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small">Mission</label>
+            <select name="mission" class="form-select form-select-sm">
+                <option value="">Toutes</option>
+                {% for m in missions %}
+                <option value="{{ m.id }}" {{ filters.mission is defined and filters.mission == m.id ? 'selected' }}>{{ m.nom }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Rotation</label>
+            <select name="rotation" class="form-select form-select-sm">
+                <option value="">Toutes</option>
+                {% for r in rotations %}
+                <option value="{{ r.id }}" {{ filters.rotation is defined and filters.rotation == r.id ? 'selected' }}>{{ r.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small">Type de constat</label>
+            <select name="type" class="form-select form-select-sm">
+                <option value="">Tous</option>
+                {% for key, label in types %}
+                <option value="{{ key }}" {{ filters.type is defined and filters.type == key ? 'selected' }}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-sodefor btn-sm me-1"><i class="bi bi-search me-1"></i>Filtrer</button>
+            <a href="{{ path('app_rapports') }}" class="btn btn-outline-secondary btn-sm">Réinitialiser</a>
+        </div>
+    </form>
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table sortable mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Mission</th>
+                        <th>Rotation</th>
+                        <th>Rédacteur</th>
+                        <th>Points GPS</th>
+                        <th class="no-sort">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in rapports %}
+                <tr>
+                    <td>{{ r.id }}</td>
+                    <td>{{ r.dateRapport ? r.dateRapport|date('d/m/Y') : '-' }}</td>
+                    <td>
+                        <span class="badge bg-{{ r.typeConstatColor }}">{{ r.typeConstatLabel }}</span>
+                    </td>
+                    <td>{{ r.mission.nom }}</td>
+                    <td>{{ r.rotation ? r.rotation.label : '-' }}</td>
+                    <td>{{ r.redacteur }}</td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ r.pointsGps|length }}</span>
+                    </td>
+                    <td>
+                        <a href="{{ path('app_rapport_show', {id: r.id}) }}" class="btn btn-sm btn-outline-success btn-table">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-4">Aucun rapport trouvé.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

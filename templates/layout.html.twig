@@ -1,0 +1,372 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+{% set route = app.request.attributes.get('_route') %}
+
+<!-- ===== NAVBAR ===== -->
+<nav class="navbar-app d-flex align-items-center justify-content-between px-3">
+    <div class="d-flex align-items-center gap-3">
+        <button class="sidebar-toggle-btn" id="sidebarToggle" title="Réduire/Agrandir le menu">
+            <i class="bi bi-layout-sidebar-reverse" id="toggleIcon"></i>
+        </button>
+        <a href="{{ path('app_dashboard') }}" class="navbar-brand-app d-flex align-items-center gap-2">
+            <img src="{{ asset('images/logo_sodefor.png') }}" alt="SODEFOR" class="navbar-logo">
+            <span class="navbar-title d-none d-md-block">SODEFOR</span>
+        </a>
+    </div>
+
+    <!-- User dropdown -->
+    <div class="dropdown">
+        <button class="user-menu-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+            <div class="navbar-avatar">{{ app.user.userIdentifier|slice(0,1)|upper }}</div>
+            <div class="d-none d-md-block lh-1 text-start">
+                <div class="fw-semibold text-white small">{{ app.user.userIdentifier }}</div>
+                <div class="text-white-50" style="font-size:.68rem;">
+                    {% if app.user.centreGestion is defined and app.user.centreGestion %}
+                        {{ app.user.centreGestion.nom }}
+                    {% elseif is_granted('ROLE_ADMIN') %}
+                        Administrateur
+                    {% else %}
+                        Utilisateur
+                    {% endif %}
+                </div>
+            </div>
+            <i class="bi bi-chevron-down text-white-50 ms-1" style="font-size:.7rem;"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width:210px;border-radius:.75rem;border:none;margin-top:.5rem;">
+            <li class="px-3 py-2 border-bottom">
+                <div class="fw-bold small">{{ app.user.userIdentifier }}</div>
+                <div class="text-muted small mt-1">
+                    {% for role in app.user.roles %}{% if role != 'ROLE_USER' %}
+                        <span class="badge" style="background:#E8F5E9;color:#2E7D32;font-size:.62rem;">{{ role|replace({'ROLE_': ''}) }}</span>
+                    {% endif %}{% endfor %}
+                </div>
+            </li>
+            <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ path('app_profile') }}">
+                    <i class="bi bi-person-circle text-success"></i> Mon profil
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ path('app_profile_password') }}">
+                    <i class="bi bi-key text-warning"></i> Changer le mot de passe
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 py-2" href="{{ path('app_admin_audit') }}">
+                    <i class="bi bi-shield-check text-info"></i> Mon journal d'activité
+                </a>
+            </li>
+            <li><hr class="dropdown-divider my-1"></li>
+            <li>
+                <a class="dropdown-item d-flex align-items-center gap-2 py-2 text-danger" href="{{ path('app_logout') }}">
+                    <i class="bi bi-box-arrow-right"></i> Déconnexion
+                </a>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<!-- ===== LAYOUT ===== -->
+<div class="app-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <nav class="sidebar-nav">
+
+            <!-- Tableau de bord -->
+            <a href="{{ path('app_dashboard') }}"
+               class="nav-item {{ route == 'app_dashboard' ? 'active' : '' }}">
+                <i class="bi bi-speedometer2"></i>
+                <span class="nav-label">Tableau de bord</span>
+            </a>
+
+            <!-- Opérations -->
+            {% set opActive = route in ['app_missions','app_mission_new','app_mission_edit','app_mission_show','app_rotations','app_rotation_show','app_rotation_new','app_rotation_liste','app_rotation_soumettre','app_carte'] %}
+            <div class="nav-group {{ opActive ? 'open' : '' }}">
+                <button class="nav-group-header {{ opActive ? 'active' : '' }}" onclick="toggleGroup(this)">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-briefcase-fill"></i>
+                        <span class="nav-label">Opérations</span>
+                    </span>
+                    <i class="bi bi-chevron-down nav-chevron nav-label"></i>
+                </button>
+                <div class="nav-group-items">
+                    {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('app_missions') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_mission' ? 'active' : '' }}">
+                        <i class="bi bi-flag-fill"></i>
+                        <span class="nav-label">Missions</span>
+                    </a>
+                    {% endif %}
+                    <a href="{{ path('app_rotations') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_rotation' ? 'active' : '' }}">
+                        <i class="bi bi-arrow-repeat"></i>
+                        <span class="nav-label">Rotations</span>
+                    </a>
+                    <a href="{{ path('app_carte') }}"
+                       class="nav-item nav-sub {{ route == 'app_carte' ? 'active' : '' }}">
+                        <i class="bi bi-map-fill"></i>
+                        <span class="nav-label">Carte SIG</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Agents -->
+            {% set agActive = route starts with 'app_agent' %}
+            <div class="nav-group {{ agActive ? 'open' : '' }}">
+                <button class="nav-group-header {{ agActive ? 'active' : '' }}" onclick="toggleGroup(this)">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-people-fill"></i>
+                        <span class="nav-label">Agents</span>
+                    </span>
+                    <i class="bi bi-chevron-down nav-chevron nav-label"></i>
+                </button>
+                <div class="nav-group-items">
+                    <a href="{{ path('app_agents') }}"
+                       class="nav-item nav-sub {{ route in ['app_agents','app_agent_show','app_agent_edit','app_agent_new','app_agent_toggle'] ? 'active' : '' }}">
+                        <i class="bi bi-person-badge-fill"></i>
+                        <span class="nav-label">Agents forestiers</span>
+                    </a>
+                    <a href="{{ path('app_agent_import') }}"
+                       class="nav-item nav-sub {{ route == 'app_agent_import' ? 'active' : '' }}">
+                        <i class="bi bi-file-earmark-arrow-up"></i>
+                        <span class="nav-label">Import agents</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Manœuvres / Scieurs -->
+            {% set manoActive = route starts with 'app_manoeuvre' %}
+            <div class="nav-group {{ manoActive ? 'open' : '' }}">
+                <button class="nav-group-header {{ manoActive ? 'active' : '' }}" onclick="toggleGroup(this)">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-hammer"></i>
+                        <span class="nav-label">Manœuvres / Scieurs</span>
+                    </span>
+                    <i class="bi bi-chevron-down nav-chevron nav-label"></i>
+                </button>
+                <div class="nav-group-items">
+                    <a href="{{ path('app_rotations') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_manoeuvre' ? 'active' : '' }}">
+                        <i class="bi bi-list-ul"></i>
+                        <span class="nav-label">Liste des Manœuvres/Scieurs</span>
+                    </a>
+                    <a href="{{ path('app_rotations') }}"
+                       class="nav-item nav-sub">
+                        <i class="bi bi-file-earmark-arrow-up"></i>
+                        <span class="nav-label">Import Manœuvres/Scieurs</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Paramètres (admin) -->
+            {% if is_granted('ROLE_ADMIN') %}
+            {% set paramActive = route starts with 'app_admin' %}
+            <div class="nav-group {{ paramActive ? 'open' : '' }}">
+                <button class="nav-group-header {{ paramActive ? 'active' : '' }}" onclick="toggleGroup(this)">
+                    <span class="d-flex align-items-center gap-2">
+                        <i class="bi bi-gear-fill"></i>
+                        <span class="nav-label">Paramètres</span>
+                    </span>
+                    <i class="bi bi-chevron-down nav-chevron nav-label"></i>
+                </button>
+                <div class="nav-group-items">
+                    <a href="{{ path('app_admin_centres') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_admin_centre' ? 'active' : '' }}">
+                        <i class="bi bi-building"></i>
+                        <span class="nav-label">Centres de gestion</span>
+                    </a>
+                    <a href="{{ path('app_admin_ugf') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_admin_ugf' ? 'active' : '' }}">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <span class="nav-label">UGF</span>
+                    </a>
+                    <a href="{{ path('app_admin_grades') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_admin_grade' ? 'active' : '' }}">
+                        <i class="bi bi-award-fill"></i>
+                        <span class="nav-label">Grades</span>
+                    </a>
+                    <a href="{{ path('app_admin_users') }}"
+                       class="nav-item nav-sub {{ route starts with 'app_admin_user' ? 'active' : '' }}">
+                        <i class="bi bi-person-lock"></i>
+                        <span class="nav-label">Utilisateurs</span>
+                    </a>
+                    <a href="{{ path('app_admin_audit') }}"
+                       class="nav-item nav-sub {{ route == 'app_admin_audit' or route == 'app_admin_audit_show' ? 'active' : '' }}">
+                        <i class="bi bi-shield-check"></i>
+                        <span class="nav-label">Journal d'audit</span>
+                    </a>
+                </div>
+            </div>
+            {% else %}
+            <a href="{{ path('app_admin_audit') }}"
+               class="nav-item {{ route starts with 'app_admin_audit' ? 'active' : '' }}">
+                <i class="bi bi-shield-check"></i>
+                <span class="nav-label">Mon activité</span>
+            </a>
+            {% endif %}
+
+        </nav>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="mainContent">
+        <!-- Flash messages via SweetAlert2 -->
+        {% for type, messages in app.flashes %}
+            {% for message in messages %}
+                <span class="sa2-flash" data-type="{{ type }}" data-msg="{{ message|e('html_attr') }}" style="display:none;"></span>
+            {% endfor %}
+        {% endfor %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<style>
+:root{--green-900:#1B5E20;--green-800:#2E7D32;--green-700:#388E3C;--green-100:#F1F8E9;
+    --sidebar-w:245px;--sidebar-w-col:62px;--navbar-h:56px;
+    --shadow-sm:0 1px 4px rgba(0,0,0,.08);--shadow-md:0 4px 16px rgba(0,0,0,.12);
+    --radius:.75rem;--tr:.22s ease;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#F4F6F9;color:#1a1a2e;}
+.navbar-app{position:fixed;top:0;left:0;right:0;z-index:1050;height:var(--navbar-h);
+    background:linear-gradient(135deg,var(--green-900) 0%,var(--green-800) 100%);
+    box-shadow:0 2px 12px rgba(0,0,0,.2);}
+.navbar-logo{height:42px;width:34px;object-fit:contain;border-radius:4px;}
+.navbar-title{color:#fff;font-weight:800;font-size:1.05rem;letter-spacing:.5px;}
+.navbar-brand-app{text-decoration:none;}
+.navbar-avatar{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;flex-shrink:0;}
+.sidebar-toggle-btn{background:rgba(255,255,255,.12);border:none;color:#fff;width:36px;height:36px;
+    border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:background var(--tr);font-size:1rem;}
+.sidebar-toggle-btn:hover{background:rgba(255,255,255,.25);}
+.user-menu-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;
+    border-radius:10px;padding:.35rem .7rem;display:flex;align-items:center;gap:.5rem;
+    cursor:pointer;transition:background var(--tr);}
+.user-menu-btn:hover,.user-menu-btn.show{background:rgba(255,255,255,.22);}
+.user-menu-btn::after{display:none !important;}
+.dropdown-item{border-radius:.375rem;margin:1px 4px;font-size:.875rem;}
+.app-layout{display:flex;margin-top:var(--navbar-h);min-height:calc(100vh - var(--navbar-h));}
+.sidebar{width:var(--sidebar-w);flex-shrink:0;background:#fff;border-right:1px solid #E8ECF0;
+    position:fixed;top:var(--navbar-h);left:0;bottom:0;overflow-y:auto;overflow-x:hidden;
+    transition:width var(--tr);z-index:900;box-shadow:var(--shadow-sm);}
+.sidebar.collapsed{width:var(--sidebar-w-col);}
+.sidebar-nav{padding:.4rem 0 2rem;}
+.nav-item{display:flex;align-items:center;gap:.7rem;padding:.52rem .85rem;margin:1px .45rem;
+    border-radius:.5rem;text-decoration:none;color:#424242;font-size:.875rem;
+    transition:all var(--tr);white-space:nowrap;}
+.nav-item:hover{background:var(--green-100);color:var(--green-800);}
+.nav-item.active{background:var(--green-100);color:var(--green-800);font-weight:600;box-shadow:inset 3px 0 0 var(--green-700);}
+.nav-item i{font-size:1rem;flex-shrink:0;min-width:20px;text-align:center;}
+.nav-item.nav-sub{padding-left:1.5rem;font-size:.84rem;}
+.nav-label{transition:opacity var(--tr);}
+.nav-group{margin:0;}
+.nav-group-header{display:flex;align-items:center;justify-content:space-between;
+    padding:.52rem .85rem;margin:1px .45rem;border-radius:.5rem;border:none;background:transparent;
+    color:#424242;font-size:.875rem;cursor:pointer;transition:all var(--tr);width:calc(100% - .9rem);}
+.nav-group-header:hover,.nav-group-header.active{background:var(--green-100);color:var(--green-800);}
+.nav-group-header.active{font-weight:600;}
+.nav-chevron{font-size:.7rem;transition:transform var(--tr);flex-shrink:0;}
+.nav-group.open .nav-chevron{transform:rotate(180deg);}
+.nav-group-items{max-height:0;overflow:hidden;transition:max-height .3s ease;}
+.nav-group.open .nav-group-items{max-height:300px;}
+.sidebar.collapsed .nav-label{opacity:0;overflow:hidden;max-width:0;}
+.sidebar.collapsed .nav-group-header{justify-content:center;}
+.sidebar.collapsed .nav-group-items{max-height:0 !important;}
+.sidebar.collapsed .nav-item.nav-sub{display:none;}
+.sidebar.collapsed .nav-item{justify-content:center;}
+.main-content{flex:1;margin-left:var(--sidebar-w);padding:1.5rem;min-width:0;transition:margin-left var(--tr);}
+.main-content.expanded{margin-left:var(--sidebar-w-col);}
+.card{background:#fff;border-radius:var(--radius);border:none;box-shadow:var(--shadow-sm);transition:box-shadow var(--tr);}
+.card:hover{box-shadow:var(--shadow-md);}
+.card-header{background:transparent;border-bottom:1px solid #F0F0F0;font-weight:600;padding:.9rem 1.2rem;display:flex;align-items:center;gap:.5rem;}
+.card-body{padding:1.2rem;}
+.table{width:100%;border-collapse:collapse;}
+.table th{background:#FAFAFA;padding:.65rem 1rem;font-size:.76rem;text-transform:uppercase;letter-spacing:.6px;color:#757575;font-weight:700;border-bottom:2px solid #F0F0F0;cursor:pointer;user-select:none;white-space:nowrap;}
+.table th:hover{background:var(--green-100);color:var(--green-800);}
+.table th .sort-icon{margin-left:.25rem;opacity:.4;font-size:.7rem;}
+.table th.asc .sort-icon::before{content:'▲';opacity:1;}
+.table th.desc .sort-icon::before{content:'▼';opacity:1;}
+.table th:not(.asc):not(.desc) .sort-icon::before{content:'⇅';}
+.table td{padding:.62rem 1rem;border-bottom:1px solid #F5F5F5;font-size:.875rem;vertical-align:middle;}
+.table tbody tr:hover{background:#FAFFFE;}
+.table-responsive{overflow-x:auto;border-radius:var(--radius);}
+.badge{font-size:.72rem;font-weight:600;padding:.28em .6em;border-radius:.375em;}
+.badge-actif{background:#E8F5E9;color:#2E7D32;}
+.badge-inactif{background:#EEEEEE;color:#616161;}
+.badge-planifie{background:#F3E5F5;color:#6A1B9A;}
+.badge-active{background:#E8F5E9;color:#1B5E20;}
+.badge-cloture{background:#EEEEEE;color:#424242;}
+.btn{border-radius:.5rem;font-size:.85rem;padding:.42rem .9rem;transition:all var(--tr);}
+.btn-sodefor{background:var(--green-800);color:#fff;border:none;}
+.btn-sodefor:hover{background:var(--green-900);color:#fff;transform:translateY(-1px);box-shadow:0 4px 10px rgba(27,94,32,.3);}
+.btn-outline-sodefor{border:1.5px solid var(--green-700);color:var(--green-700);background:transparent;}
+.btn-outline-sodefor:hover{background:var(--green-100);}
+.btn-table{padding:.22rem .48rem;border-radius:.375rem;font-size:.78rem;}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:.75rem;}
+.page-title{font-size:1.25rem;font-weight:700;color:#1a1a2e;display:flex;align-items:center;gap:.5rem;margin:0;}
+.page-title i{color:var(--green-700);}
+.breadcrumb-sub{font-size:.8rem;color:#9E9E9E;margin-top:.1rem;}
+.stat-card{background:#fff;border-radius:var(--radius);padding:1.15rem;box-shadow:var(--shadow-sm);text-align:center;border-top:3px solid transparent;transition:all var(--tr);}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+.stat-card.green{border-top-color:var(--green-700);}
+.stat-card.blue{border-top-color:#1976D2;}
+.stat-card.orange{border-top-color:#E65100;}
+.stat-card.purple{border-top-color:#6A1B9A;}
+.stat-value{font-size:1.9rem;font-weight:800;line-height:1;}
+.stat-label{font-size:.73rem;color:#9E9E9E;margin-top:.3rem;text-transform:uppercase;letter-spacing:.5px;}
+.filter-bar{background:#fff;border-radius:var(--radius);padding:.9rem 1rem;box-shadow:var(--shadow-sm);margin-bottom:1rem;}
+.form-control,.form-select{border-radius:.5rem;border:1.5px solid #E0E0E0;font-size:.875rem;transition:border-color var(--tr);}
+.form-control:focus,.form-select:focus{border-color:var(--green-700);box-shadow:0 0 0 3px rgba(56,142,60,.12);outline:none;}
+.swal2-sodefor-toast{border-radius:.75rem !important;font-size:.875rem !important;}
+@media(max-width:768px){.sidebar{width:0;}.sidebar.mobile-open{width:var(--sidebar-w);}.main-content{margin-left:0 !important;}}
+</style>
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
+<script>
+(function(){
+    var s=document.getElementById('sidebar'),m=document.getElementById('mainContent'),
+        btn=document.getElementById('sidebarToggle'),ico=document.getElementById('toggleIcon'),
+        k='sodefor_sb_col',c=localStorage.getItem(k)==='1';
+    function apply(){
+        s.classList.toggle('collapsed',c);m.classList.toggle('expanded',c);
+        ico.className=c?'bi bi-layout-sidebar':'bi bi-layout-sidebar-reverse';
+    }
+    apply();
+    btn.addEventListener('click',function(){c=!c;localStorage.setItem(k,c?'1':'0');apply();});
+})();
+function toggleGroup(btn){btn.closest('.nav-group').classList.toggle('open');}
+document.addEventListener('DOMContentLoaded',function(){
+    // SweetAlert2 flash
+    document.querySelectorAll('.sa2-flash').forEach(function(el){
+        var iconMap={success:'success',error:'error',danger:'error',warning:'warning',info:'info'};
+        Swal.fire({icon:iconMap[el.dataset.type]||'info',title:el.dataset.msg,toast:true,
+            position:'top-end',showConfirmButton:false,timer:4500,timerProgressBar:true,
+            showCloseButton:true,customClass:{popup:'swal2-sodefor-toast'}});
+    });
+    // Sortable tables
+    document.querySelectorAll('table.sortable,table[data-sortable]').forEach(function(tbl){
+        tbl.querySelectorAll('thead th').forEach(function(th,i){
+            if(th.classList.contains('no-sort'))return;
+            th.innerHTML+=' <span class="sort-icon"></span>';
+            th.addEventListener('click',function(){
+                var asc=!th.classList.contains('asc');
+                tbl.querySelectorAll('thead th').forEach(function(h){h.classList.remove('asc','desc');});
+                th.classList.add(asc?'asc':'desc');
+                var tb=tbl.querySelector('tbody'),rows=Array.from(tb.querySelectorAll('tr'));
+                rows.sort(function(a,b){
+                    var av=(a.cells[i]?a.cells[i].textContent:'').trim().toLowerCase(),
+                        bv=(b.cells[i]?b.cells[i].textContent:'').trim().toLowerCase(),
+                        an=parseFloat(av.replace(/[^0-9.-]/g,'')),bn=parseFloat(bv.replace(/[^0-9.-]/g,''));
+                    if(!isNaN(an)&&!isNaN(bn))return asc?an-bn:bn-an;
+                    return asc?av.localeCompare(bv,'fr'):bv.localeCompare(av,'fr');
+                });
+                rows.forEach(function(r){tb.appendChild(r);});
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

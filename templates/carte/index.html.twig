@@ -1,0 +1,178 @@
+{% extends 'layout.html.twig' %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<style>
+.carte-wrapper { display: flex; height: calc(100vh - 80px); gap: 0; margin: -1.5rem; }
+.carte-sidebar { width: 280px; flex-shrink: 0; background: #fff; border-right: 1px solid #E0E0E0; overflow-y: auto; padding: 1rem; }
+.carte-map-wrap { flex: 1; }
+#map { width: 100%; height: 100%; }
+.legend-item { display: flex; align-items: center; gap: .5rem; margin-bottom: .3rem; font-size: .82rem; }
+.legend-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+</style>
+
+<div class="carte-wrapper">
+    <!-- Filter sidebar -->
+    <div class="carte-sidebar">
+        <h6 class="fw-bold mb-3"><i class="bi bi-funnel-fill text-success me-1"></i> Filtres</h6>
+
+        <label class="form-label small fw-semibold">Centre de gestion</label>
+        <select id="filterCentre" class="form-select form-select-sm mb-2">
+            <option value="">Tous les centres</option>
+            {% for c in centres %}
+            <option value="{{ c.code }}">{{ c.nom }}</option>
+            {% endfor %}
+        </select>
+
+        <label class="form-label small fw-semibold">Mission</label>
+        <select id="filterMission" class="form-select form-select-sm mb-2">
+            <option value="">Toutes les missions</option>
+            {% for m in missions %}
+            <option value="{{ m.id }}">{{ m.nom }}</option>
+            {% endfor %}
+        </select>
+
+        <label class="form-label small fw-semibold">Rotation</label>
+        <select id="filterRotation" class="form-select form-select-sm mb-2">
+            <option value="">Toutes les rotations</option>
+            {% for r in rotations %}
+            <option value="{{ r.id }}">{{ r.label }}</option>
+            {% endfor %}
+        </select>
+
+        <label class="form-label small fw-semibold">Type de constat</label>
+        <select id="filterType" class="form-select form-select-sm mb-3">
+            <option value="">Tous les types</option>
+            <option value="exploitation_illegale">Exploitation illégale</option>
+            <option value="braconnage">Braconnage</option>
+            <option value="incendie">Incendie</option>
+            <option value="occupation_illegale">Occupation illégale</option>
+            <option value="coupe_abusive">Coupe abusive</option>
+            <option value="autre">Autre</option>
+        </select>
+
+        <button class="btn btn-sodefor btn-sm w-100 mb-3" onclick="applyFilters()">
+            <i class="bi bi-search me-1"></i> Filtrer
+        </button>
+        <button class="btn btn-outline-secondary btn-sm w-100 mb-4" onclick="resetFilters()">
+            <i class="bi bi-x me-1"></i> Réinitialiser
+        </button>
+
+        <hr>
+        <h6 class="fw-bold mb-2">Légende</h6>
+        <div class="legend-item"><div class="legend-dot" style="background:#dc3545"></div> Exploitation illégale</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#dc3545"></div> Incendie</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fd7e14"></div> Braconnage</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fd7e14"></div> Coupe abusive</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#6c757d"></div> Occupation illégale</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#0dcaf0"></div> Autre</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#198754"></div> FC Yapo-Abbé</div>
+
+        <hr>
+        <div class="text-muted small">
+            <strong id="markerCount">0</strong> point(s) affiché(s)
+        </div>
+    </div>
+
+    <!-- Map -->
+    <div class="carte-map-wrap">
+        <div id="map"></div>
+    </div>
+</div>
+
+<script>
+const GPS_DATA = {{ gpsJson|raw }};
+
+const colorMap = {
+    danger: '#dc3545',
+    warning: '#fd7e14',
+    secondary: '#6c757d',
+    info: '#0dcaf0',
+    success: '#198754',
+};
+
+function typeToColor(type) {
+    const map = {
+        exploitation_illegale: '#dc3545',
+        incendie: '#dc3545',
+        braconnage: '#fd7e14',
+        coupe_abusive: '#fd7e14',
+        occupation_illegale: '#6c757d',
+        autre: '#0dcaf0',
+    };
+    return map[type] || '#6c757d';
+}
+
+function makeIcon(color) {
+    return L.divIcon({
+        html: `<div style="width:14px;height:14px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>`,
+        className: '',
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+    });
+}
+
+const map = L.map('map').setView([7.54, -5.55], 7);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    maxZoom: 19,
+}).addTo(map);
+
+// FC Yapo-Abbé marker
+const yapoMarker = L.marker([5.41, -4.33], { icon: makeIcon('#198754') })
+    .addTo(map)
+    .bindPopup('<b>FC Yapo-Abbé</b><br>Forêt classée — zone sécurisée');
+
+let allMarkers = [];
+
+function renderMarkers(data) {
+    allMarkers.forEach(m => m.remove());
+    allMarkers = [];
+
+    data.forEach(pt => {
+        const color = typeToColor(pt.typeConstat);
+        const m = L.marker([pt.lat, pt.lng], { icon: makeIcon(color) })
+            .bindPopup(`
+                <div style="min-width:200px">
+                    <strong>${pt.typeLabel}</strong><br>
+                    <small class="text-muted">${pt.date || ''}</small><br>
+                    <b>Mission :</b> ${pt.mission || '-'}<br>
+                    <b>Rédacteur :</b> ${pt.redacteur || '-'}<br>
+                    ${pt.description ? `<hr style="margin:.4rem 0"><p style="margin:0;font-size:.85rem">${pt.description}</p>` : ''}
+                    <a href="/rapports/${pt.rapportId}" class="btn btn-sm btn-outline-success mt-1" style="font-size:.75rem">Voir le rapport</a>
+                </div>
+            `);
+        m.addTo(map);
+        allMarkers.push(m);
+    });
+
+    document.getElementById('markerCount').textContent = data.length;
+}
+
+renderMarkers(GPS_DATA);
+
+function applyFilters() {
+    const mission  = document.getElementById('filterMission').value;
+    const rotation = document.getElementById('filterRotation').value;
+    const type     = document.getElementById('filterType').value;
+
+    const filtered = GPS_DATA.filter(pt => {
+        if (mission  && String(pt.missionId) !== mission) return false;
+        if (rotation && String(pt.rotationId) !== rotation) return false;
+        if (type     && pt.typeConstat !== type) return false;
+        return true;
+    });
+    renderMarkers(filtered);
+}
+
+function resetFilters() {
+    ['filterCentre','filterMission','filterRotation','filterType'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    renderMarkers(GPS_DATA);
+}
+</script>
+{% endblock %}
